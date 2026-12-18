@@ -4,6 +4,7 @@ import { Footer, Layout, Navbar } from 'nextra-theme-docs'
 import { Head } from 'nextra/components'
 import { getPageMap } from 'nextra/page-map'
 import { Github } from 'lucide-react'
+import { Analytics } from '@vercel/analytics/next'
 // Tailwind tokens/utilities for the Playground. Nextra's own theme CSS is loaded
 // via a <link> below (copied to /public by the `copy:theme` script) so it does
 // not pass through — and get mangled by — this app's Tailwind v3 pipeline.
@@ -95,6 +96,7 @@ export default async function RootLayout({
         >
           {children}
         </Layout>
+        <Analytics />
       </body>
     </html>
   )
