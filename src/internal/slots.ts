@@ -31,6 +31,11 @@ function pushSlot(
   config: NormalizedConfig,
   budget: SlotBudget
 ): void {
+  // An empty slot is not a candidate, so it must not use up the budget.
+  if (endMs <= startMs) {
+    return;
+  }
+
   // Count every candidate, also the ones the booking window drops, so a
   // filter that keeps few slots cannot hide a very long loop.
   if (budget.remaining <= 0) {
@@ -49,10 +54,6 @@ function pushSlot(
   }
 
   if (config.maxSlots !== undefined && slots.length >= config.maxSlots) {
-    return;
-  }
-
-  if (endMs <= startMs) {
     return;
   }
 

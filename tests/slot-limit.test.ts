@@ -81,6 +81,18 @@ describe('candidate slot limit', () => {
     expect(slots).toHaveLength(MAX_CANDIDATE_SLOTS);
   });
 
+  it('does not count a zero-length edge slot against the limit', () => {
+    // End alignment with a zero minimum tries a zero-length edge slot when the
+    // range divides evenly. Exactly 100 000 full slots must still fit.
+    const slots = generateTimeslots({
+      range: { start: '2025-01-01T00:00:00Z', end: new Date(Date.UTC(2025, 0, 1) + 100_000 * 60_000) },
+      slotDurationMinutes: 1,
+      alignment: 'end',
+      minimumSlotDurationMinutes: 0
+    });
+    expect(slots).toHaveLength(MAX_CANDIDATE_SLOTS);
+  });
+
   it('gives the same slots when the start-alignment loop stops early', () => {
     // A 30-minute slot at a 1-second step: the last 29 minutes of starts overrun
     // the window. They must not count as candidates.
