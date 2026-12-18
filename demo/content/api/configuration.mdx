@@ -32,7 +32,7 @@ Choose when the schedule runs.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `range` | `TimeslotRangeInput` | _required_ | Start and end boundaries for slot generation. Accepts `Date`s, ISO strings, or time-only strings like `"09:00"`. |
-| `slotDurationMinutes` | `number` | _required_ | Length of each slot in minutes. Must be positive. |
+| `slotDurationMinutes` | `number` | _required_ | Length of each slot in minutes. Must be at least 1 millisecond (1/60000 minutes). |
 | `day` | `Date \| string` | none | Calendar date to anchor time-only boundaries, e.g. `day: '2024-03-15'` with `range: { start: '09:00', end: '17:00' }`. |
 | `timezone` | `string` | none | IANA timezone id (e.g. `"America/New_York"`, `"UTC"`). Controls calendar dates and time-only boundaries. Without it, the runtime local timezone is used. |
 
@@ -42,7 +42,7 @@ Control how often meetings can start and which parts of the window are usable.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `slotIntervalMinutes` | `number` | `slotDurationMinutes` | Step between consecutive slot starts. Set lower than the duration to create overlapping slots. |
+| `slotIntervalMinutes` | `number` | `slotDurationMinutes` | Step between consecutive slot starts. Set lower than the duration to create overlapping slots. Must be at least 1 millisecond (1/60000 minutes). |
 | `bufferBeforeMinutes` | `number` | `0` | Minutes trimmed from the start of the usable window before generating slots. Must be non-negative. |
 | `bufferAfterMinutes` | `number` | `0` | Minutes trimmed from the end of the usable window before generating slots. Must be non-negative. |
 | `excludedWindows` | `TimeslotRangeInput[]` | none | Sub-ranges to exclude (lunch breaks, blackouts). Overlapping exclusions are merged automatically. |

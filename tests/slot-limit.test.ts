@@ -81,6 +81,18 @@ describe('candidate slot limit', () => {
     expect(slots).toHaveLength(MAX_CANDIDATE_SLOTS);
   });
 
+  it('does not hang on a duration too small to move a timestamp', () => {
+    // Before, slotStart + 6e-8 ms rounded back to slotStart and the loop never ended.
+    expect(() =>
+      generateTimeslots({
+        day: '2025-03-05',
+        timezone: 'UTC',
+        range: { start: '09:00', end: '10:00' },
+        slotDurationMinutes: 1e-12
+      })
+    ).toThrow('slotDurationMinutes must be at least 1 millisecond');
+  });
+
   it('does not count a zero-length edge slot against the limit', () => {
     // End alignment with a zero minimum tries a zero-length edge slot when the
     // range divides evenly. Exactly 100 000 full slots must still fit.

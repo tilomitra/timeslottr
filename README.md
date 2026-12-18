@@ -125,8 +125,8 @@ const slots = generateDailyTimeslots(
 | --- | --- | --- |
 | `range` | `{ start, end }` or `Map<Weekday, { start, end } \| null>` | Required boundaries for the generation window. Each boundary accepts a `Date`, an ISO-like string, a time-only string (`"09:00"`), or `{ date, time }`. Time-only inputs need a `day` default or an inline `date`. For `generateDailyTimeslots`, you can pass a `Map` keyed by `Weekday` to define per-weekday schedules; omitted days produce no slots. |
 | `day` | `string \| Date` | Default calendar day when `range`/`excludedWindows` use time-only strings. |
-| `slotDurationMinutes` | `number` | Length of each primary slot. Must be positive. |
-| `slotIntervalMinutes` | `number` | Step between slot starts. Defaults to `slotDurationMinutes`, enabling overlaps or gaps when customised. |
+| `slotDurationMinutes` | `number` | Length of each primary slot. Must be at least 1 millisecond (1/60000 minutes). |
+| `slotIntervalMinutes` | `number` | Step between slot starts. Defaults to `slotDurationMinutes`, enabling overlaps or gaps when customised. Must be at least 1 millisecond. |
 | `bufferBeforeMinutes` / `bufferAfterMinutes` | `number` | Trim the usable window by applying leading/trailing buffers. Must be non-negative. |
 | `excludedWindows` | `TimeslotRangeInput[]` | Sub-ranges to omit (breaks, blackout periods). Overlapping windows are merged. |
 | `timezone` | `string` | IANA time zone used when interpreting date-only or time-only inputs (`America/New_York`, `UTC`, …). |

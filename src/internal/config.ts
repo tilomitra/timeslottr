@@ -50,6 +50,11 @@ export function validateConfig(config: TimeslotGenerationConfig): NormalizedConf
   }
 
   const durationMs = config.slotDurationMinutes * MILLIS_PER_MINUTE;
+  // A step below 1 ms can be too small to change a timestamp, and the slot
+  // loop would never advance.
+  if (durationMs < 1) {
+    throw new RangeError('slotDurationMinutes must be at least 1 millisecond (1/60000 minutes)');
+  }
   const intervalMinutes = config.slotIntervalMinutes ?? config.slotDurationMinutes;
 
   if (!Number.isFinite(intervalMinutes) || intervalMinutes <= 0) {
@@ -57,6 +62,9 @@ export function validateConfig(config: TimeslotGenerationConfig): NormalizedConf
   }
 
   const intervalMs = intervalMinutes * MILLIS_PER_MINUTE;
+  if (intervalMs < 1) {
+    throw new RangeError('slotIntervalMinutes must be at least 1 millisecond (1/60000 minutes)');
+  }
 
   assertOptionalNumber('bufferBeforeMinutes', config.bufferBeforeMinutes, 'non-negative');
   assertOptionalNumber('bufferAfterMinutes', config.bufferAfterMinutes, 'non-negative');

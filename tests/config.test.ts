@@ -119,6 +119,26 @@ describe('validateConfig', () => {
     expect(result.minDurationMs).toBe(30 * 60_000);
   });
 
+  // --- sub-millisecond steps ---
+
+  it.each([1e-12, 1 / 120_000])('throws when slotDurationMinutes is %s (below 1 ms)', (value) => {
+    expect(() => validateConfig(makeConfig({ slotDurationMinutes: value }))).toThrow(
+      'slotDurationMinutes must be at least 1 millisecond (1/60000 minutes)'
+    );
+  });
+
+  it.each([1e-12, 1 / 120_000])('throws when slotIntervalMinutes is %s (below 1 ms)', (value) => {
+    expect(() => validateConfig(makeConfig({ slotIntervalMinutes: value }))).toThrow(
+      'slotIntervalMinutes must be at least 1 millisecond (1/60000 minutes)'
+    );
+  });
+
+  it('accepts a duration and interval of exactly 1 ms', () => {
+    const result = validateConfig(makeConfig({ slotDurationMinutes: 1 / 60_000, slotIntervalMinutes: 1 / 60_000 }));
+    expect(result.durationMs).toBeCloseTo(1);
+    expect(result.intervalMs).toBeCloseTo(1);
+  });
+
   // --- maxSlots ---
 
   it('accepts maxSlots of zero', () => {
