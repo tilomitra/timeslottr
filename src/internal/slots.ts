@@ -2,8 +2,17 @@ import { MAX_CANDIDATE_SLOTS, MILLIS_PER_MINUTE } from './constants.js';
 import type { NormalizedConfig } from './config.js';
 import type { Timeslot, TimeslotMetadata } from '../types.js';
 
+/** Largest absolute timestamp a `Date` can hold (±100,000,000 days from 1970). */
+const MAX_DATE_MS = 8.64e15;
+
+/**
+ * Shift a date by `minutes`, clamped to the range a `Date` can hold. Without
+ * the clamp a very large buffer gives an invalid date, its `NaN` time fails
+ * every comparison, and a busy event or window check is silently skipped.
+ */
 export function addMinutes(date: Date, minutes: number): Date {
-  return new Date(date.getTime() + minutes * MILLIS_PER_MINUTE);
+  const ms = date.getTime() + minutes * MILLIS_PER_MINUTE;
+  return new Date(Math.min(MAX_DATE_MS, Math.max(-MAX_DATE_MS, ms)));
 }
 
 /** Counts candidate slots across all segments of one generator call. */

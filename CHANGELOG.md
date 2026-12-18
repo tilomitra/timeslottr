@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `maxDays` in `generateDailyTimeslots` now throws a `RangeError` when it is not a positive integer. Before, `NaN` turned the day limit off.
 - A very small `slotIntervalMinutes` over a long range could make millions of slots and use all memory. One generator call now considers at most 100,000 candidate slots and throws a `RangeError` past that. `generateDailyTimeslots` applies the limit to each day.
 - Start alignment no longer steps through the end of a segment where no slot can fit.
+- A buffer so large that it went past the range a `Date` can hold made an invalid date, and the check that used it was skipped. `bufferBeforeMinutes: 1e12` returned no slots without an error. Buffers are now clamped to the `Date` range, so a huge window buffer throws the normal `RangeError` and a huge booking buffer blocks everything.
 
 ### Changed
 - The validation messages for these options now use one form, for example `bufferBeforeMinutes must be a non-negative number`. Code that matches the old message text must be updated.

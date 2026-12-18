@@ -135,3 +135,17 @@ describe('generateSlotsForSegment guards', () => {
     expect(slots).toEqual([existing]);
   });
 });
+
+describe('window buffers larger than the Date range', () => {
+  it.each(['bufferBeforeMinutes', 'bufferAfterMinutes'])('%s of 1e12 throws the normal window error', (name) => {
+    expect(() =>
+      generateTimeslots({
+        day: '2025-03-05',
+        timezone: 'UTC',
+        range: { start: '09:00', end: '12:00' },
+        slotDurationMinutes: 30,
+        [name]: 1e12
+      })
+    ).toThrow('Buffers eliminate the available window');
+  });
+});

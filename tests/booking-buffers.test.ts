@@ -96,6 +96,17 @@ describe('booking buffers', () => {
     ).toEqual(['09:00', '11:45', '12:15']);
   });
 
+  it('blocks everything when a buffer is larger than the Date range', () => {
+    // 1e12 minutes overflows a Date. The busy event must still block, not be skipped.
+    expect(starts({ ...base, busy, bookingBufferAfterMinutes: 1e12 })).toEqual(['11:30', '12:00', '12:30']);
+    expect(starts({ ...base, busy, bookingBufferBeforeMinutes: 1e12 })).toEqual([
+      '09:00',
+      '09:30',
+      '10:00',
+      '10:30'
+    ]);
+  });
+
   it('accepts zero', () => {
     expect(starts({ ...base, busy, bookingBufferBeforeMinutes: 0, bookingBufferAfterMinutes: 0 })).toEqual(
       starts({ ...base, busy })
