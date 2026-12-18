@@ -11,8 +11,13 @@ const MAX_DATE_MS = 8.64e15;
  * every comparison, and a busy event or window check is silently skipped.
  */
 export function addMinutes(date: Date, minutes: number): Date {
-  const ms = date.getTime() + minutes * MILLIS_PER_MINUTE;
-  return new Date(Math.min(MAX_DATE_MS, Math.max(-MAX_DATE_MS, ms)));
+  return addMilliseconds(date, minutes * MILLIS_PER_MINUTE);
+}
+
+/** Shift a date by `ms`, clamped to the range a `Date` can hold. */
+export function addMilliseconds(date: Date, ms: number): Date {
+  const time = date.getTime() + ms;
+  return new Date(Math.min(MAX_DATE_MS, Math.max(-MAX_DATE_MS, time)));
 }
 
 /** Counts candidate slots across all segments of one generator call. */

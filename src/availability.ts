@@ -1,7 +1,8 @@
 import type { Interval, Timeslot, TimeslotGenerationConfig, TimeslotRangeInput } from './types.js';
 import { mergeIntervals } from './internal/exclusions.js';
 import { resolveRange, type BoundaryContext } from './internal/boundaries.js';
-import { addMinutes, runSlotGeneration } from './internal/slots.js';
+import { addMilliseconds, runSlotGeneration } from './internal/slots.js';
+import { MILLIS_PER_MINUTE } from './internal/constants.js';
 import { assertOptionalNumber } from './internal/config.js';
 import { prepareTimeslotGeneration } from './generate-timeslots.js';
 
@@ -66,11 +67,15 @@ function resolveBusyIntervals(
   if (!inputs || inputs.length === 0) {
     return [];
   }
+  // A Date holds whole milliseconds, so round the buffers up. Rounding down
+  // would leave up to 1 ms less free time than asked for.
+  const afterMs = Math.ceil(buffers.afterMinutes * MILLIS_PER_MINUTE);
+  const beforeMs = Math.ceil(buffers.beforeMinutes * MILLIS_PER_MINUTE);
   return inputs.map((input) => {
     const { start, end } = resolveRange(input, context);
     return {
-      start: addMinutes(start, -buffers.afterMinutes),
-      end: addMinutes(end, buffers.beforeMinutes)
+      start: addMilliseconds(start, -afterMs),
+      end: addMilliseconds(end, beforeMs)
     };
   });
 }

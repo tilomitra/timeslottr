@@ -107,6 +107,22 @@ describe('booking buffers', () => {
     ]);
   });
 
+  it('rounds sub-millisecond buffers up, never down', () => {
+    // 1.5 ms before each slot: the first slot after the 11:30 event must start at
+    // 11:30:00.002, not 11:30:00.001.
+    const slots = generateAvailableTimeslots({
+      ...base,
+      busy,
+      bookingBufferBeforeMinutes: 1.5 / 60_000,
+      bookingBufferAfterMinutes: 1.5 / 60_000,
+      slotDurationMinutes: 15
+    });
+    const after = slots.find((s) => s.start.toISOString() > '2025-03-05T11:00')!;
+    expect(after.start.toISOString()).toBe('2025-03-05T11:30:00.002Z');
+    const before = slots.filter((s) => s.start.toISOString() < '2025-03-05T11:00').at(-1)!;
+    expect(before.end.getTime()).toBeLessThanOrEqual(Date.parse('2025-03-05T11:00:00Z') - 2);
+  });
+
   it('accepts zero', () => {
     expect(starts({ ...base, busy, bookingBufferBeforeMinutes: 0, bookingBufferAfterMinutes: 0 })).toEqual(
       starts({ ...base, busy })
