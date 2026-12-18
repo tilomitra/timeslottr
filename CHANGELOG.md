@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-18
+
 ### Added
 - Buffers between bookings for `generateAvailableTimeslots`:
   - `bookingBufferBeforeMinutes` — free time each slot needs before it, away from every `busy` and `participantsBusy` event.
@@ -95,7 +97,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ESM and CommonJS dual-package support.
 - TypeScript type definitions included in the package.
 
-[Unreleased]: https://github.com/tilomitra/timeslottr/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/tilomitra/timeslottr/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/tilomitra/timeslottr/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/tilomitra/timeslottr/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/tilomitra/timeslottr/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/tilomitra/timeslottr/compare/v1.0.0...v1.1.0
