@@ -123,6 +123,18 @@ describe('booking buffers', () => {
     expect(before.end.getTime()).toBeLessThanOrEqual(Date.parse('2025-03-05T11:00:00Z') - 2);
   });
 
+  it('does not add a millisecond for float error', () => {
+    // 0.27 min = 16.2 s, but 0.27 * 60000 is 16200.000000000002 in floating point.
+    const slots = generateAvailableTimeslots({
+      ...base,
+      busy,
+      bookingBufferBeforeMinutes: 0.27,
+      slotDurationMinutes: 15
+    });
+    const after = slots.find((s) => s.start.toISOString() > '2025-03-05T11:00')!;
+    expect(after.start.toISOString()).toBe('2025-03-05T11:30:16.200Z');
+  });
+
   it('accepts zero', () => {
     expect(starts({ ...base, busy, bookingBufferBeforeMinutes: 0, bookingBufferAfterMinutes: 0 })).toEqual(
       starts({ ...base, busy })

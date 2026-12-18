@@ -54,6 +54,18 @@ interface BookingBuffers {
 }
 
 /**
+ * Convert a buffer to whole milliseconds, rounded up. A Date holds whole
+ * milliseconds, and rounding down would leave up to 1 ms less free time than
+ * asked for. Float error is removed first: `0.27 * 60000` is
+ * `16200.000000000002`, which must stay 16200, not become 16201.
+ */
+function bufferToMilliseconds(minutes: number): number {
+  const ms = minutes * MILLIS_PER_MINUTE;
+  const nearest = Math.round(ms);
+  return Math.abs(ms - nearest) < 1e-6 ? nearest : Math.ceil(ms);
+}
+
+/**
  * Resolve busy inputs and grow each one by the booking buffers. A slot that
  * needs `before` free minutes cannot start until `before` after an event ends,
  * and one that needs `after` free minutes must end `after` before the next
@@ -67,10 +79,8 @@ function resolveBusyIntervals(
   if (!inputs || inputs.length === 0) {
     return [];
   }
-  // A Date holds whole milliseconds, so round the buffers up. Rounding down
-  // would leave up to 1 ms less free time than asked for.
-  const afterMs = Math.ceil(buffers.afterMinutes * MILLIS_PER_MINUTE);
-  const beforeMs = Math.ceil(buffers.beforeMinutes * MILLIS_PER_MINUTE);
+  const afterMs = bufferToMilliseconds(buffers.afterMinutes);
+  const beforeMs = bufferToMilliseconds(buffers.beforeMinutes);
   return inputs.map((input) => {
     const { start, end } = resolveRange(input, context);
     return {
