@@ -138,6 +138,7 @@ const slots = generateDailyTimeslots(
 | `maximumAdvanceDays` | `number` | How far ahead bookings are allowed, in whole calendar days. Slots starting at or after that point are dropped. |
 | `now` | `string \| Date` | Reference "current time" for the two options above. Defaults to `new Date()`. |
 | `labelFormatter` | `({ start, end }, index, durationMinutes) => string` | Optional metadata helper for injecting labels or display text. |
+| `bookingBufferBeforeMinutes` / `bookingBufferAfterMinutes` | `number` | `generateAvailableTimeslots` only. Free time each slot needs before/after it, away from every `busy` and `participantsBusy` event. Must be non-negative. See [Buffers between bookings](#buffers-between-bookings). |
 
 Numeric options must be finite numbers. `NaN`, `Infinity`, negative values and
 (for `maxSlots` and `maxDays`) fractions throw a `RangeError`.
@@ -280,6 +281,7 @@ two optional fields:
 
 - `busy`: booked events to remove from availability, blocked for everyone.
 - `participantsBusy`: per-person busy sets. The result is narrowed to windows where everyone is free.
+- `bookingBufferBeforeMinutes` / `bookingBufferAfterMinutes`: free time each slot needs before and after it, away from every `busy` and `participantsBusy` event. Both default to `0` and must be non-negative.
 
 Busy times accept the same formats as `range` and `excludedWindows` (`string | Date | { date, time }`).
 
@@ -307,7 +309,35 @@ const slots = generateAvailableTimeslots({
 // 30-minute slots between 10:00 and 16:00, with lunch and the 15:00 booking removed
 ```
 
-It composes two interval functions you can also use directly. Both work on resolved `Interval` objects (`{ start: Date; end: Date }`):
+### Buffers between bookings
+
+Use the booking buffers to keep free time between meetings:
+
+```ts
+import { generateAvailableTimeslots } from 'timeslottr';
+
+const slots = generateAvailableTimeslots({
+  day: '2024-01-01',
+  timezone: 'America/New_York',
+  range: { start: '09:00', end: '12:00' },
+  slotDurationMinutes: 30,
+  busy: [{ start: '10:00', end: '10:30' }],
+  bookingBufferBeforeMinutes: 15, // free time before each slot
+  bookingBufferAfterMinutes: 15,  // free time after each slot
+});
+// 09:00–09:30, 10:45–11:15, 11:15–11:45
+```
+
+Each busy event grows by the buffers before the subtract step: `[start, end)`
+becomes `[start − after, end + before)`. Busy events that the buffers make
+overlap are merged. The buffers do not apply at the window edges or around
+`excludedWindows`. To trim the window itself, use `bufferBeforeMinutes` and
+`bufferAfterMinutes`. To give an existing event a buffer of its own, widen it
+in `busy` before you pass it in.
+
+### Interval primitives
+
+`generateAvailableTimeslots` composes two interval functions you can also use directly. Both work on resolved `Interval` objects (`{ start: Date; end: Date }`):
 
 ```ts
 import { subtract, intersect } from 'timeslottr';

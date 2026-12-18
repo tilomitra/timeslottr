@@ -30,7 +30,7 @@ const RULE_TEXT: Record<NumberRule, string> = {
  * `undefined` passes, so the option stays optional. `NaN`, `Infinity` and
  * non-number values fail every rule.
  */
-function assertOptionalNumber(name: string, value: unknown, rule: NumberRule): void {
+export function assertOptionalNumber(name: string, value: unknown, rule: NumberRule): void {
   if (value === undefined) {
     return;
   }

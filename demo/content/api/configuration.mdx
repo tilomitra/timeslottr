@@ -104,6 +104,8 @@ Use these when meetings must fit around existing events.
 | --- | --- | --- | --- |
 | `busy` | `TimeslotRangeInput[]` | none | Booked events to subtract from availability (block everyone). |
 | `participantsBusy` | `TimeslotRangeInput[][]` | none | Per-person busy sets. When present, results are narrowed to windows where every participant is free. |
+| `bookingBufferBeforeMinutes` | `number` | `0` | Free time each slot needs before it, away from every `busy` and `participantsBusy` event. Must be non-negative. |
+| `bookingBufferAfterMinutes` | `number` | `0` | Free time each slot needs after it, away from every `busy` and `participantsBusy` event. Must be non-negative. |
 
 An empty inner list in `participantsBusy` means that person is free for the
 whole window. For a complete example, follow the

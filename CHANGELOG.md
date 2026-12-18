@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Buffers between bookings for `generateAvailableTimeslots`:
+  - `bookingBufferBeforeMinutes` — free time each slot needs before it, away from every `busy` and `participantsBusy` event.
+  - `bookingBufferAfterMinutes` — free time each slot needs after it.
+  - Each busy event `[start, end)` grows to `[start − after, end + before)` before the subtract step. The buffers do not apply at the window edges or around `excludedWindows`. Both default to `0` and throw a `RangeError` when they are negative or not a finite number.
+
 ### Fixed
 - Invalid numbers in the config were accepted without an error. `bufferBeforeMinutes: NaN` and `minimumSlotDurationMinutes: NaN` were ignored, and `maxSlots: 1.5` returned two slots. `bufferBeforeMinutes`, `bufferAfterMinutes`, `minimumSlotDurationMinutes` and `maxSlots` now throw a `RangeError` when they are `NaN`, infinite, negative or not a number, and `maxSlots` also when it is not an integer. `maxSlots: 0` and `minimumSlotDurationMinutes: 0` stay valid.
 - `maxDays` in `generateDailyTimeslots` now throws a `RangeError` when it is not a positive integer. Before, `NaN` turned the day limit off.

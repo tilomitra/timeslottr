@@ -1,7 +1,8 @@
 import type { Interval, Timeslot, TimeslotGenerationConfig, TimeslotRangeInput } from './types.js';
 import { mergeIntervals } from './internal/exclusions.js';
 import { resolveRange, type BoundaryContext } from './internal/boundaries.js';
-import { runSlotGeneration } from './internal/slots.js';
+import { addMinutes, runSlotGeneration } from './internal/slots.js';
+import { assertOptionalNumber } from './internal/config.js';
 import { prepareTimeslotGeneration } from './generate-timeslots.js';
 
 /**
@@ -22,17 +23,56 @@ export interface AvailableTimeslotConfig extends TimeslotGenerationConfig {
    * for the whole window. Omit entirely for single-calendar availability.
    */
   participantsBusy?: TimeslotRangeInput[][];
+  /**
+   * Free time each slot needs **before** it, away from every `busy` and
+   * `participantsBusy` event — e.g. `15` so a meeting never starts right
+   * after another one ends. Defaults to `0`.
+   *
+   * Not applied at the window edges or around `excludedWindows`. To trim the
+   * window itself, use `bufferBeforeMinutes`.
+   */
+  bookingBufferBeforeMinutes?: number;
+  /**
+   * Free time each slot needs **after** it, away from every `busy` and
+   * `participantsBusy` event — e.g. `10` for time to write notes before the
+   * next meeting. Defaults to `0`.
+   *
+   * Not applied at the window edges or around `excludedWindows`. To trim the
+   * window itself, use `bufferAfterMinutes`.
+   */
+  bookingBufferAfterMinutes?: number;
 }
 
 function cloneInterval(interval: Interval): Interval {
   return { start: new Date(interval.start.getTime()), end: new Date(interval.end.getTime()) };
 }
 
-function resolveIntervals(inputs: TimeslotRangeInput[] | undefined, context: BoundaryContext): Interval[] {
+interface BookingBuffers {
+  beforeMinutes: number;
+  afterMinutes: number;
+}
+
+/**
+ * Resolve busy inputs and grow each one by the booking buffers. A slot that
+ * needs `before` free minutes cannot start until `before` after an event ends,
+ * and one that needs `after` free minutes must end `after` before the next
+ * event starts. So `[start, end)` becomes `[start - after, end + before)`.
+ */
+function resolveBusyIntervals(
+  inputs: TimeslotRangeInput[] | undefined,
+  context: BoundaryContext,
+  buffers: BookingBuffers
+): Interval[] {
   if (!inputs || inputs.length === 0) {
     return [];
   }
-  return inputs.map((input) => resolveRange(input, context));
+  return inputs.map((input) => {
+    const { start, end } = resolveRange(input, context);
+    return {
+      start: addMinutes(start, -buffers.afterMinutes),
+      end: addMinutes(end, buffers.beforeMinutes)
+    };
+  });
 }
 
 /**
@@ -182,19 +222,37 @@ export function intersect(intervalSets: Interval[][]): Interval[] {
  * labels, `maxSlots`, timezone/DST handling) is identical to
  * `generateTimeslots`.
  *
+ * `bookingBufferBeforeMinutes` / `bookingBufferAfterMinutes` grow every busy
+ * event before the subtract step, so each slot keeps that much free time
+ * away from existing bookings.
+ *
  * @param config the standard generation config plus `busy` / `participantsBusy`
+ *   and the booking buffers
  */
 export function generateAvailableTimeslots(config: AvailableTimeslotConfig): Timeslot[] {
-  const { busy, participantsBusy, ...generationConfig } = config;
+  const {
+    busy,
+    participantsBusy,
+    bookingBufferBeforeMinutes,
+    bookingBufferAfterMinutes,
+    ...generationConfig
+  } = config;
+  assertOptionalNumber('bookingBufferBeforeMinutes', bookingBufferBeforeMinutes, 'non-negative');
+  assertOptionalNumber('bookingBufferAfterMinutes', bookingBufferAfterMinutes, 'non-negative');
+  const buffers: BookingBuffers = {
+    beforeMinutes: bookingBufferBeforeMinutes ?? 0,
+    afterMinutes: bookingBufferAfterMinutes ?? 0
+  };
+
   const { normalized, context, segments } = prepareTimeslotGeneration(generationConfig);
 
-  // availability − shared bookings
-  let free = subtract(segments, resolveIntervals(busy, context));
+  // availability − shared bookings (grown by the booking buffers)
+  let free = subtract(segments, resolveBusyIntervals(busy, context, buffers));
 
   // narrow to windows where every participant is also free
   if (participantsBusy && participantsBusy.length > 0) {
     const participantFreeSets = participantsBusy.map((personBusy) =>
-      subtract(free, resolveIntervals(personBusy, context))
+      subtract(free, resolveBusyIntervals(personBusy, context, buffers))
     );
     free = intersect(participantFreeSets);
   }

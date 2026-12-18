@@ -82,6 +82,37 @@ a `{ date, time }` object.
   `day` or dated boundaries, the same as `excludedWindows`.
 </Callout>
 
+## Buffers between bookings
+
+Back-to-back meetings leave no time to travel, take notes, or rest. Set
+`bookingBufferBeforeMinutes` and `bookingBufferAfterMinutes` to keep free time
+between each slot and the events in `busy` and `participantsBusy`:
+
+```ts
+import { generateAvailableTimeslots } from 'timeslottr'
+
+const slots = generateAvailableTimeslots({
+  day: '2024-01-01',
+  timezone: 'America/New_York',
+  range: { start: '09:00', end: '12:00' },
+  slotDurationMinutes: 30,
+  busy: [{ start: '10:00', end: '10:30' }],
+  bookingBufferBeforeMinutes: 15, // free time before each slot
+  bookingBufferAfterMinutes: 15,  // free time after each slot
+})
+// 09:00–09:30, 10:45–11:15, 11:15–11:45
+```
+
+The 10:00 meeting with 15 minutes on each side blocks 09:45–10:45. So the
+09:30 slot is gone, and the next slot starts at 10:45.
+
+Each busy event grows by the buffers before the subtract step: `[start, end)`
+becomes `[start − after, end + before)`. Busy events that the buffers make
+overlap are merged. The buffers do not apply at the window edges or around
+`excludedWindows`. To trim the window itself, use `bufferBeforeMinutes` and
+`bufferAfterMinutes`. To give an existing event a buffer of its own, widen it
+in `busy` before you pass it in.
+
 ## The primitives on their own
 
 Sometimes you already have free and busy intervals and just want the math. Both
@@ -128,6 +159,8 @@ availability blocks everyone.
   minutes on opposite sides of a booking cannot be combined into one slot.
 - Check the date and timezone used for time-only boundaries.
 - If you set `minimumNoticeMinutes`, check `now`: past dates may be filtered out.
+- Booking buffers make every busy event longer. Large buffers can close the gaps
+  between events.
 - For `intersect`, an empty person's **free** list blocks all shared availability.
   For `participantsBusy`, an empty person's **busy** list blocks nothing.
 
