@@ -54,8 +54,8 @@ export function generateDailyTimeslots(
   }
 
   const maxDays = config.maxDays ?? DEFAULT_MAX_DAYS;
-  if (maxDays <= 0) {
-    throw new RangeError('maxDays must be a positive number');
+  if (!Number.isInteger(maxDays) || maxDays <= 0) {
+    throw new RangeError('maxDays must be a positive integer');
   }
 
   const { range: configRange, maxDays: _, ...baseConfig } = config;

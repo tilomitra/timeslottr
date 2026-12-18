@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Invalid numbers in the config were accepted without an error. `bufferBeforeMinutes: NaN` and `minimumSlotDurationMinutes: NaN` were ignored, and `maxSlots: 1.5` returned two slots. `bufferBeforeMinutes`, `bufferAfterMinutes`, `minimumSlotDurationMinutes` and `maxSlots` now throw a `RangeError` when they are `NaN`, infinite, negative or not a number, and `maxSlots` also when it is not an integer. `maxSlots: 0` and `minimumSlotDurationMinutes: 0` stay valid.
+- `maxDays` in `generateDailyTimeslots` now throws a `RangeError` when it is not a positive integer. Before, `NaN` turned the day limit off.
+- A very small `slotIntervalMinutes` over a long range could make millions of slots and use all memory. One generator call now considers at most 100,000 candidate slots and throws a `RangeError` past that. `generateDailyTimeslots` applies the limit to each day.
+- Start alignment no longer steps through the end of a segment where no slot can fit.
+
+### Changed
+- The validation messages for these options now use one form, for example `bufferBeforeMinutes must be a non-negative number`. Code that matches the old message text must be updated.
+- `package.json` `exports` now names the type files for `import` and `require` explicitly. Type resolution was already correct, so nothing changes for users.
+
 ## [1.2.1] - 2026-08-05
 
 ### Fixed

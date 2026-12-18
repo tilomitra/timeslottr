@@ -127,17 +127,25 @@ const slots = generateDailyTimeslots(
 | `day` | `string \| Date` | Default calendar day when `range`/`excludedWindows` use time-only strings. |
 | `slotDurationMinutes` | `number` | Length of each primary slot. Must be positive. |
 | `slotIntervalMinutes` | `number` | Step between slot starts. Defaults to `slotDurationMinutes`, enabling overlaps or gaps when customised. |
-| `bufferBeforeMinutes` / `bufferAfterMinutes` | `number` | Trim the usable window by applying leading/trailing buffers. |
+| `bufferBeforeMinutes` / `bufferAfterMinutes` | `number` | Trim the usable window by applying leading/trailing buffers. Must be non-negative. |
 | `excludedWindows` | `TimeslotRangeInput[]` | Sub-ranges to omit (breaks, blackout periods). Overlapping windows are merged. |
 | `timezone` | `string` | IANA time zone used when interpreting date-only or time-only inputs (`America/New_York`, `UTC`, …). |
 | `alignment` | `'start' \| 'end' \| 'center'` | Controls how leftover time is handled. `start` truncates at the end, `end` aligns slots backwards from the range end, `center` distributes leftover time evenly. |
-| `minimumSlotDurationMinutes` | `number` | Minimum allowable length for partial edge slots. Defaults to `slotDurationMinutes`. |
+| `minimumSlotDurationMinutes` | `number` | Minimum allowable length for partial edge slots. Defaults to `slotDurationMinutes`. Must be non-negative. |
 | `includeEdge` | `boolean` | Include truncated edge slots when their duration is above the minimum. Defaults to `true`. |
-| `maxSlots` | `number` | Hard limit on the number of generated slots. |
+| `maxSlots` | `number` | Hard limit on the number of generated slots. Must be a non-negative integer; `0` returns no slots. |
 | `minimumNoticeMinutes` | `number` | Lead time before a slot can be booked. Slots starting sooner than `now + minimumNoticeMinutes` are dropped. |
 | `maximumAdvanceDays` | `number` | How far ahead bookings are allowed, in whole calendar days. Slots starting at or after that point are dropped. |
 | `now` | `string \| Date` | Reference "current time" for the two options above. Defaults to `new Date()`. |
 | `labelFormatter` | `({ start, end }, index, durationMinutes) => string` | Optional metadata helper for injecting labels or display text. |
+
+Numeric options must be finite numbers. `NaN`, `Infinity`, negative values and
+(for `maxSlots` and `maxDays`) fractions throw a `RangeError`.
+
+One call considers at most 100,000 candidate slots, and throws a `RangeError`
+past that. This stops a very small `slotIntervalMinutes` over a long range from
+using all memory. Slots that the booking window drops still count.
+`generateDailyTimeslots` applies the limit to each day separately.
 
 Write date-only values as `YYYY-MM-DD`. That form is resolved in `timezone`;
 looser ones like `2025-3-5` or `2025/03/05` are rejected, because the engine
@@ -239,7 +247,7 @@ const slots = generateDailyTimeslots(
     range: { start: '09:00', end: '17:00' },
     slotDurationMinutes: 60,
     timezone: 'America/New_York',
-    maxDays: 365, // optional safety limit (default: 10,000)
+    maxDays: 365, // optional safety limit, a positive integer (default: 10,000)
   }
 );
 

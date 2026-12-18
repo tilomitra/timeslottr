@@ -1,4 +1,4 @@
-import { MILLIS_PER_MINUTE } from './constants.js';
+import { MAX_CANDIDATE_SLOTS, MILLIS_PER_MINUTE } from './constants.js';
 import type { NormalizedConfig } from './config.js';
 import type { Timeslot, TimeslotMetadata } from '../types.js';
 
@@ -6,12 +6,32 @@ export function addMinutes(date: Date, minutes: number): Date {
   return new Date(date.getTime() + minutes * MILLIS_PER_MINUTE);
 }
 
+/** Counts candidate slots across all segments of one generator call. */
+export interface SlotBudget {
+  remaining: number;
+}
+
+export function createSlotBudget(limit: number = MAX_CANDIDATE_SLOTS): SlotBudget {
+  return { remaining: limit };
+}
+
 function pushSlot(
   slots: Timeslot[],
   startMs: number,
   endMs: number,
-  config: NormalizedConfig
+  config: NormalizedConfig,
+  budget: SlotBudget
 ): void {
+  // Count every candidate, also the ones the booking window drops, so a
+  // filter that keeps few slots cannot hide a very long loop.
+  if (budget.remaining <= 0) {
+    throw new RangeError(
+      `Slot generation exceeded the limit of ${MAX_CANDIDATE_SLOTS} candidate slots. ` +
+        'Increase slotIntervalMinutes or use a shorter range.'
+    );
+  }
+  budget.remaining -= 1;
+
   // Applied before the maxSlots check so unbookable slots never consume the
   // cap — `maxSlots: 5` should yield five *bookable* slots.
   const { bookingWindow } = config;
@@ -59,11 +79,12 @@ export function runSlotGeneration(
   config: NormalizedConfig
 ): Timeslot[] {
   const slots: Timeslot[] = [];
+  const budget = createSlotBudget();
   for (const segment of segments) {
     if (config.maxSlots !== undefined && slots.length >= config.maxSlots) {
       break;
     }
-    generateSlotsForSegment(slots, segment, config);
+    generateSlotsForSegment(slots, segment, config, budget);
   }
   return slots;
 }
@@ -71,7 +92,8 @@ export function runSlotGeneration(
 export function generateSlotsForSegment(
   slots: Timeslot[],
   segment: { start: Date; end: Date },
-  config: NormalizedConfig
+  config: NormalizedConfig,
+  budget: SlotBudget = createSlotBudget()
 ): void {
   const segmentStartMs = segment.start.getTime();
   const segmentEndMs = segment.end.getTime();
@@ -90,18 +112,13 @@ export function generateSlotsForSegment(
   if (alignment === 'center') {
     if (spanMs < durationMs) {
       if (includeEdge && spanMs >= minDurationMs) {
-        pushSlot(slots, segmentStartMs, segmentEndMs, config);
+        pushSlot(slots, segmentStartMs, segmentEndMs, config, budget);
       }
       return;
     }
 
+    // spanMs >= durationMs here, so there is always at least one slot.
     const slotCount = Math.floor((spanMs - durationMs) / intervalMs) + 1;
-    if (slotCount <= 0) {
-      if (includeEdge && spanMs >= minDurationMs) {
-        pushSlot(slots, segmentStartMs, segmentEndMs, config);
-      }
-      return;
-    }
 
     const usedSpan = durationMs + (slotCount - 1) * intervalMs;
     const leftover = spanMs - usedSpan;
@@ -113,7 +130,7 @@ export function generateSlotsForSegment(
       }
       const start = segmentStartMs + offset + i * intervalMs;
       const end = start + durationMs;
-      pushSlot(slots, start, end, config);
+      pushSlot(slots, start, end, config, budget);
     }
     return;
   }
@@ -126,13 +143,16 @@ export function generateSlotsForSegment(
     ) {
       const slotEnd = slotStart + durationMs;
       if (slotEnd <= segmentEndMs) {
-        pushSlot(slots, slotStart, slotEnd, config);
-      } else if (includeEdge) {
-        const remaining = segmentEndMs - slotStart;
-        if (remaining >= minDurationMs) {
-          pushSlot(slots, slotStart, segmentEndMs, config);
-        }
+        pushSlot(slots, slotStart, slotEnd, config, budget);
+        continue;
       }
+      // Past this point every later start also overruns the segment, and the
+      // remaining time only gets shorter. Stop as soon as nothing can fit.
+      const remaining = segmentEndMs - slotStart;
+      if (!includeEdge || remaining < minDurationMs) {
+        break;
+      }
+      pushSlot(slots, slotStart, segmentEndMs, config, budget);
     }
     return;
   }
@@ -140,7 +160,7 @@ export function generateSlotsForSegment(
   // alignment === 'end'
   if (spanMs < durationMs) {
     if (includeEdge && spanMs >= minDurationMs) {
-      pushSlot(slots, segmentStartMs, segmentEndMs, config);
+      pushSlot(slots, segmentStartMs, segmentEndMs, config, budget);
     }
     return;
   }
@@ -150,7 +170,7 @@ export function generateSlotsForSegment(
   const leftover = firstStart - segmentStartMs;
 
   if (includeEdge && leftover >= minDurationMs) {
-    pushSlot(slots, segmentStartMs, segmentStartMs + leftover, config);
+    pushSlot(slots, segmentStartMs, segmentStartMs + leftover, config, budget);
   }
 
   for (let i = 0; i < countFull; i += 1) {
@@ -159,6 +179,6 @@ export function generateSlotsForSegment(
     }
     const slotStart = firstStart + i * intervalMs;
     const slotEnd = slotStart + durationMs;
-    pushSlot(slots, slotStart, slotEnd, config);
+    pushSlot(slots, slotStart, slotEnd, config, budget);
   }
 }
