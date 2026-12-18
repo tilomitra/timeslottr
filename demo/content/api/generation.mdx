@@ -91,7 +91,9 @@ generateAvailableTimeslots(config: AvailableTimeslotConfig): Timeslot[]
 
 Use this when existing events should block otherwise open hours. It takes
 the same config as `generateTimeslots`, plus `busy` (events to subtract) and
-`participantsBusy` (per-person busy sets). It subtracts bookings, intersects
+`participantsBusy` (per-person busy sets), and the optional booking buffers
+`bookingBufferBeforeMinutes` and `bookingBufferAfterMinutes`. It grows each busy
+event by the buffers, subtracts bookings, intersects
 across participants when provided, then runs the standard slot generator over the
 remaining free time. Slotting behavior is identical to `generateTimeslots`.
 
@@ -119,4 +121,6 @@ const slots = generateAvailableTimeslots({
 Busy times accept the same formats as `range` and `excludedWindows`
 (`string | Date | { date, time }`). A fully booked day returns `[]`. An empty
 `participantsBusy` entry means that person is free for the whole window. See
-[Multi-party availability](/docs/availability) for the longer walkthrough.
+[Multi-party availability](/docs/availability) for the longer walkthrough, and
+[Buffers between bookings](/docs/availability#buffers-between-bookings) for the
+buffer rules.

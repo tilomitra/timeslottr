@@ -67,6 +67,8 @@ Extends `TimeslotGenerationConfig` with booked time for
 interface AvailableTimeslotConfig extends TimeslotGenerationConfig {
   busy?: TimeslotRangeInput[] // events to subtract
   participantsBusy?: TimeslotRangeInput[][] // per-person busy sets
+  bookingBufferBeforeMinutes?: number // free time before each slot, away from busy events
+  bookingBufferAfterMinutes?: number // free time after each slot, away from busy events
 }
 ```
 

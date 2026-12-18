@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Buffers between bookings for `generateAvailableTimeslots`:
+  - `bookingBufferBeforeMinutes` — free time each slot needs before it, away from every `busy` and `participantsBusy` event.
+  - `bookingBufferAfterMinutes` — free time each slot needs after it.
+  - Each busy event `[start, end)` grows to `[start − after, end + before)` before the subtract step. The buffers do not apply at the window edges or around `excludedWindows`. Both default to `0` and throw a `RangeError` when they are negative or not a finite number.
+
+### Fixed
+- Invalid numbers in the config were accepted without an error. `bufferBeforeMinutes: NaN` and `minimumSlotDurationMinutes: NaN` were ignored, and `maxSlots: 1.5` returned two slots. `bufferBeforeMinutes`, `bufferAfterMinutes`, `minimumSlotDurationMinutes` and `maxSlots` now throw a `RangeError` when they are `NaN`, infinite, negative or not a number, and `maxSlots` also when it is not an integer. `maxSlots: 0` and `minimumSlotDurationMinutes: 0` stay valid.
+- `maxDays` in `generateDailyTimeslots` now throws a `RangeError` when it is not a positive integer. Before, `NaN` turned the day limit off.
+- A very small `slotIntervalMinutes` over a long range could make millions of slots and use all memory. One generator call now considers at most 100,000 candidate slots and throws a `RangeError` past that. `generateDailyTimeslots` applies the limit to each day.
+- A positive `slotDurationMinutes` or `slotIntervalMinutes` too small to move a timestamp (for example `1e-12`) made generation loop forever. Both must now be at least 1 millisecond (1/60000 minutes), or a `RangeError` is thrown.
+- Start alignment no longer steps through the end of a segment where no slot can fit.
+- A buffer so large that it went past the range a `Date` can hold made an invalid date, and the check that used it was skipped. `bufferBeforeMinutes: 1e12` returned no slots without an error. Buffers are now clamped to the `Date` range, so a huge window buffer throws the normal `RangeError` and a huge booking buffer blocks everything.
+
+### Changed
+- The validation messages for these options now use one form, for example `bufferBeforeMinutes must be a non-negative number`. Code that matches the old message text must be updated.
+- `package.json` `exports` now names the type files for `import` and `require` explicitly. Type resolution was already correct, so nothing changes for users.
+
 ## [1.2.1] - 2026-08-05
 
 ### Fixed

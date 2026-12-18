@@ -125,19 +125,28 @@ const slots = generateDailyTimeslots(
 | --- | --- | --- |
 | `range` | `{ start, end }` or `Map<Weekday, { start, end } \| null>` | Required boundaries for the generation window. Each boundary accepts a `Date`, an ISO-like string, a time-only string (`"09:00"`), or `{ date, time }`. Time-only inputs need a `day` default or an inline `date`. For `generateDailyTimeslots`, you can pass a `Map` keyed by `Weekday` to define per-weekday schedules; omitted days produce no slots. |
 | `day` | `string \| Date` | Default calendar day when `range`/`excludedWindows` use time-only strings. |
-| `slotDurationMinutes` | `number` | Length of each primary slot. Must be positive. |
-| `slotIntervalMinutes` | `number` | Step between slot starts. Defaults to `slotDurationMinutes`, enabling overlaps or gaps when customised. |
-| `bufferBeforeMinutes` / `bufferAfterMinutes` | `number` | Trim the usable window by applying leading/trailing buffers. |
+| `slotDurationMinutes` | `number` | Length of each primary slot. Must be at least 1 millisecond (1/60000 minutes). |
+| `slotIntervalMinutes` | `number` | Step between slot starts. Defaults to `slotDurationMinutes`, enabling overlaps or gaps when customised. Must be at least 1 millisecond. |
+| `bufferBeforeMinutes` / `bufferAfterMinutes` | `number` | Trim the usable window by applying leading/trailing buffers. Must be non-negative. |
 | `excludedWindows` | `TimeslotRangeInput[]` | Sub-ranges to omit (breaks, blackout periods). Overlapping windows are merged. |
 | `timezone` | `string` | IANA time zone used when interpreting date-only or time-only inputs (`America/New_York`, `UTC`, …). |
 | `alignment` | `'start' \| 'end' \| 'center'` | Controls how leftover time is handled. `start` truncates at the end, `end` aligns slots backwards from the range end, `center` distributes leftover time evenly. |
-| `minimumSlotDurationMinutes` | `number` | Minimum allowable length for partial edge slots. Defaults to `slotDurationMinutes`. |
+| `minimumSlotDurationMinutes` | `number` | Minimum allowable length for partial edge slots. Defaults to `slotDurationMinutes`. Must be non-negative. |
 | `includeEdge` | `boolean` | Include truncated edge slots when their duration is above the minimum. Defaults to `true`. |
-| `maxSlots` | `number` | Hard limit on the number of generated slots. |
+| `maxSlots` | `number` | Hard limit on the number of generated slots. Must be a non-negative integer; `0` returns no slots. |
 | `minimumNoticeMinutes` | `number` | Lead time before a slot can be booked. Slots starting sooner than `now + minimumNoticeMinutes` are dropped. |
 | `maximumAdvanceDays` | `number` | How far ahead bookings are allowed, in whole calendar days. Slots starting at or after that point are dropped. |
 | `now` | `string \| Date` | Reference "current time" for the two options above. Defaults to `new Date()`. |
 | `labelFormatter` | `({ start, end }, index, durationMinutes) => string` | Optional metadata helper for injecting labels or display text. |
+| `bookingBufferBeforeMinutes` / `bookingBufferAfterMinutes` | `number` | `generateAvailableTimeslots` only. Free time each slot needs before/after it, away from every `busy` and `participantsBusy` event. Must be non-negative. See [Buffers between bookings](#buffers-between-bookings). |
+
+Numeric options must be finite numbers. `NaN`, `Infinity`, negative values and
+(for `maxSlots` and `maxDays`) fractions throw a `RangeError`.
+
+One call considers at most 100,000 candidate slots, and throws a `RangeError`
+past that. This stops a very small `slotIntervalMinutes` over a long range from
+using all memory. Slots that the booking window drops still count.
+`generateDailyTimeslots` applies the limit to each day separately.
 
 Write date-only values as `YYYY-MM-DD`. That form is resolved in `timezone`;
 looser ones like `2025-3-5` or `2025/03/05` are rejected, because the engine
@@ -239,7 +248,7 @@ const slots = generateDailyTimeslots(
     range: { start: '09:00', end: '17:00' },
     slotDurationMinutes: 60,
     timezone: 'America/New_York',
-    maxDays: 365, // optional safety limit (default: 10,000)
+    maxDays: 365, // optional safety limit, a positive integer (default: 10,000)
   }
 );
 
@@ -272,6 +281,7 @@ two optional fields:
 
 - `busy`: booked events to remove from availability, blocked for everyone.
 - `participantsBusy`: per-person busy sets. The result is narrowed to windows where everyone is free.
+- `bookingBufferBeforeMinutes` / `bookingBufferAfterMinutes`: free time each slot needs before and after it, away from every `busy` and `participantsBusy` event. Both default to `0` and must be non-negative.
 
 Busy times accept the same formats as `range` and `excludedWindows` (`string | Date | { date, time }`).
 
@@ -299,7 +309,35 @@ const slots = generateAvailableTimeslots({
 // 30-minute slots between 10:00 and 16:00, with lunch and the 15:00 booking removed
 ```
 
-It composes two interval functions you can also use directly. Both work on resolved `Interval` objects (`{ start: Date; end: Date }`):
+### Buffers between bookings
+
+Use the booking buffers to keep free time between meetings:
+
+```ts
+import { generateAvailableTimeslots } from 'timeslottr';
+
+const slots = generateAvailableTimeslots({
+  day: '2024-01-01',
+  timezone: 'America/New_York',
+  range: { start: '09:00', end: '12:00' },
+  slotDurationMinutes: 30,
+  busy: [{ start: '10:00', end: '10:30' }],
+  bookingBufferBeforeMinutes: 15, // free time before each slot
+  bookingBufferAfterMinutes: 15,  // free time after each slot
+});
+// 09:00–09:30, 10:45–11:15, 11:15–11:45
+```
+
+Each busy event grows by the buffers before the subtract step: `[start, end)`
+becomes `[start − after, end + before)`. Busy events that the buffers make
+overlap are merged. The buffers do not apply at the window edges or around
+`excludedWindows`. To trim the window itself, use `bufferBeforeMinutes` and
+`bufferAfterMinutes`. To give an existing event a buffer of its own, widen it
+in `busy` before you pass it in.
+
+### Interval primitives
+
+`generateAvailableTimeslots` composes two interval functions you can also use directly. Both work on resolved `Interval` objects (`{ start: Date; end: Date }`):
 
 ```ts
 import { subtract, intersect } from 'timeslottr';

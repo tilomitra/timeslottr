@@ -32,7 +32,7 @@ Choose when the schedule runs.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `range` | `TimeslotRangeInput` | _required_ | Start and end boundaries for slot generation. Accepts `Date`s, ISO strings, or time-only strings like `"09:00"`. |
-| `slotDurationMinutes` | `number` | _required_ | Length of each slot in minutes. Must be positive. |
+| `slotDurationMinutes` | `number` | _required_ | Length of each slot in minutes. Must be at least 1 millisecond (1/60000 minutes). |
 | `day` | `Date \| string` | none | Calendar date to anchor time-only boundaries, e.g. `day: '2024-03-15'` with `range: { start: '09:00', end: '17:00' }`. |
 | `timezone` | `string` | none | IANA timezone id (e.g. `"America/New_York"`, `"UTC"`). Controls calendar dates and time-only boundaries. Without it, the runtime local timezone is used. |
 
@@ -42,10 +42,15 @@ Control how often meetings can start and which parts of the window are usable.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `slotIntervalMinutes` | `number` | `slotDurationMinutes` | Step between consecutive slot starts. Set lower than the duration to create overlapping slots. |
-| `bufferBeforeMinutes` | `number` | `0` | Minutes trimmed from the start of the usable window before generating slots. |
-| `bufferAfterMinutes` | `number` | `0` | Minutes trimmed from the end of the usable window before generating slots. |
+| `slotIntervalMinutes` | `number` | `slotDurationMinutes` | Step between consecutive slot starts. Set lower than the duration to create overlapping slots. Must be at least 1 millisecond (1/60000 minutes). |
+| `bufferBeforeMinutes` | `number` | `0` | Minutes trimmed from the start of the usable window before generating slots. Must be non-negative. |
+| `bufferAfterMinutes` | `number` | `0` | Minutes trimmed from the end of the usable window before generating slots. Must be non-negative. |
 | `excludedWindows` | `TimeslotRangeInput[]` | none | Sub-ranges to exclude (lunch breaks, blackouts). Overlapping exclusions are merged automatically. |
+
+One call considers at most 100,000 candidate slots and throws a `RangeError`
+past that, so a very small `slotIntervalMinutes` over a long range cannot use
+all memory. Slots that the booking window drops still count.
+`generateDailyTimeslots` applies the limit to each day separately.
 
 ## Leftover time at the edges
 
@@ -57,7 +62,7 @@ return 09:00–09:30 plus 09:30–09:45 with start alignment.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `alignment` | `'start' \| 'end' \| 'center'` | `'start'` | How to handle leftover time that doesn't fill a complete slot. `'start'` discards at the end, `'end'` aligns backward from the range end, `'center'` distributes leftover on both sides. |
-| `minimumSlotDurationMinutes` | `number` | `slotDurationMinutes` | Minimum duration for partial/edge slots. Only relevant when `includeEdge` is `true`. |
+| `minimumSlotDurationMinutes` | `number` | `slotDurationMinutes` | Minimum duration for partial/edge slots. Only relevant when `includeEdge` is `true`. Must be non-negative. |
 | `includeEdge` | `boolean` | `true` | Whether to include truncated edge slots (cut short by the range boundary or an exclusion) when they meet the minimum duration. |
 
 ## Booking limits and labels
@@ -66,7 +71,7 @@ Limit which results are offered and add a display label if needed.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `maxSlots` | `number` | none | Maximum slots per call for single-day generators, or per day for `generateDailyTimeslots`. |
+| `maxSlots` | `number` | none | Maximum slots per call for single-day generators, or per day for `generateDailyTimeslots`. Must be a non-negative integer; `0` returns no slots. |
 | `minimumNoticeMinutes` | `number` | none | Lead time before a slot can be booked. Slots starting before `now + minimumNoticeMinutes` are dropped. Must be non-negative. |
 | `maximumAdvanceDays` | `number` | none | How far ahead bookings are allowed, in whole calendar days. Slots starting at or after the same wall-clock time that many days from `now` (in `timezone`) are dropped. Must be a positive integer. |
 | `now` | `Date \| string` | `new Date()` | Reference "current time" for the two options above. Set it to make output deterministic, or to gate against a server clock. Ignored when neither option is set. |
@@ -88,7 +93,7 @@ automatically per day), plus:
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `range` | `TimeslotRangeInput \| Map<Weekday, TimeslotRangeInput \| null>` | _required_ | Either a single range applied to every day, or a `Map` for per-weekday schedules. Weekdays absent from the map are skipped. |
-| `maxDays` | `number` | `10000` | Safety limit on the number of calendar days to iterate, so a bad period can't loop forever. |
+| `maxDays` | `number` | `10000` | Safety limit on the number of calendar days to iterate, so a bad period can't loop forever. Must be a positive integer. |
 
 ## Additional `AvailableTimeslotConfig` options
 
@@ -99,6 +104,8 @@ Use these when meetings must fit around existing events.
 | --- | --- | --- | --- |
 | `busy` | `TimeslotRangeInput[]` | none | Booked events to subtract from availability (block everyone). |
 | `participantsBusy` | `TimeslotRangeInput[][]` | none | Per-person busy sets. When present, results are narrowed to windows where every participant is free. |
+| `bookingBufferBeforeMinutes` | `number` | `0` | Free time each slot needs before it, away from every `busy` and `participantsBusy` event. Must be non-negative. |
+| `bookingBufferAfterMinutes` | `number` | `0` | Free time each slot needs after it, away from every `busy` and `participantsBusy` event. Must be non-negative. |
 
 An empty inner list in `participantsBusy` means that person is free for the
 whole window. For a complete example, follow the
