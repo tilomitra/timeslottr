@@ -135,6 +135,17 @@ describe('booking buffers', () => {
     expect(after.start.toISOString()).toBe('2025-03-05T11:30:16.200Z');
   });
 
+  it('keeps a tiny positive buffer as at least 1 ms', () => {
+    const slots = generateAvailableTimeslots({
+      ...base,
+      busy,
+      bookingBufferBeforeMinutes: 1e-12,
+      slotDurationMinutes: 15
+    });
+    const after = slots.find((s) => s.start.toISOString() > '2025-03-05T11:00')!;
+    expect(after.start.toISOString()).toBe('2025-03-05T11:30:00.001Z');
+  });
+
   it('accepts zero', () => {
     expect(starts({ ...base, busy, bookingBufferBeforeMinutes: 0, bookingBufferAfterMinutes: 0 })).toEqual(
       starts({ ...base, busy })

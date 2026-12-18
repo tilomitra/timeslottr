@@ -62,7 +62,8 @@ interface BookingBuffers {
 function bufferToMilliseconds(minutes: number): number {
   const ms = minutes * MILLIS_PER_MINUTE;
   const nearest = Math.round(ms);
-  return Math.abs(ms - nearest) < 1e-6 ? nearest : Math.ceil(ms);
+  // Snap only to a positive whole value, so a tiny positive buffer still gives 1 ms.
+  return nearest > 0 && Math.abs(ms - nearest) < 1e-6 ? nearest : Math.ceil(ms);
 }
 
 /**
