@@ -20,6 +20,7 @@ A zero-dependency TypeScript library for generating time slots. Dual ESM/CJS bui
 - `demo/app/layout.tsx` — Nextra `Layout`/`Navbar`/`Footer`; `app/[[...mdxPath]]/page.tsx` — Nextra catch-all route; `mdx-components.tsx` — MDX component map
 - `demo/components/playground/` — the interactive Playground (client component embedded in `content/playground.mdx`); `components/ui/` — shadcn-style primitives it uses
 - `dist/` — build output
+- `.github/workflows/publish.yml` — publishes to npm on a GitHub release with **trusted publishing** (OIDC, `id-token: write`); there is no `NPM_TOKEN`. Also runs by hand (`workflow_dispatch`) with a `tag` input to re-publish an existing tag. Fails if the tag is not `v` + `package.json` version. Release steps are in `CONTRIBUTING.md`.
 
 ## Demo (Nextra) notes
 
