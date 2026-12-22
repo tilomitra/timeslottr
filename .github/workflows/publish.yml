@@ -1,26 +1,50 @@
 name: Publish
 
+# Publishes to npm with trusted publishing (OIDC): no npm token is stored.
+# npmjs.com must list this repository and the workflow file name
+# `publish.yml` under the package's Settings → Trusted publishing.
+# See https://docs.npmjs.com/trusted-publishers
+
 on:
   release:
     types: [published]
+  # Re-publish an existing release tag, e.g. after a failed publish.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish (for example v1.3.0)
+        required: true
+        type: string
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
+      id-token: write # required for trusted publishing
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      # No dependency cache: npm advises against caching in release builds.
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: npm
+          node-version: 24
           registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@11
+      - name: Check that the tag matches the package version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match package.json version $version"
+            exit 1
+          fi
       - run: npm ci
       - run: npm run typecheck
       - run: npm test -- --run
       - run: npm run build
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Provenance is added automatically with trusted publishing.
+      - run: npm publish --access public
